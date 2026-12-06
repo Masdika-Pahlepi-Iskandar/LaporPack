@@ -1,3 +1,23 @@
+# Python Cache
 __pycache__/
-*.pyc
+*.py[cod]
+
+# Virtual Environment
+.venv/
+venv/
+env/
+
+# Build & Packaging
+build/
+dist/
+*.spec
+
+# User Uploaded Photos
 foto_pengaduan/
+
+# Environment Variables
+.env
+
+# IDE
+.vscode/
+.idea/
