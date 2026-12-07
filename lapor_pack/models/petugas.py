@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import hashlib
@@ -9,6 +8,7 @@ from typing import Optional
 from .user import User
 from .pengaduan import Pengaduan
 from .status import StatusPengaduan
+from .tanggapan import Tanggapan
 from ..exceptions import ValidasiError
 
 
@@ -100,3 +100,14 @@ class Petugas(User):
 
         if p.petugas is None:
             p.petugas = self
+
+    def beriTanggapan(self, p: Pengaduan, isi: str) -> Tanggapan:
+        """Memberi tanggapan pada pengaduan."""
+
+        t = Tanggapan(isi, self)
+        p.tambahTanggapan(t)
+
+        if p.petugas is None:
+            p.petugas = self
+
+        return t

@@ -6,6 +6,7 @@ from .pengaduan import Pengaduan
 from ..exceptions import ValidasiError
 
 
+
 class Pengadu(User):
     """Class untuk pengguna yang membuat pengaduan."""
 

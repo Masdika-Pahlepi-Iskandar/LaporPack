@@ -9,7 +9,8 @@ from .tanggapan import Tanggapan
 
 if TYPE_CHECKING:
     from .kategori import Kategori
-    from .user import Pengadu, Petugas
+    from .pengadu import Pengadu
+    from .petugas import Petugas
 
 # Alur status: MENUNGGU_VERIFIKASI -> DIPROSES | DITOLAK ; DIPROSES -> SELESAI | DITOLAK
 _TRANSISI = {
@@ -112,6 +113,9 @@ class Pengaduan:
             raise StatusTidakValidError(
                 f"Status tidak dapat diubah dari {self._status.value} ke {status.value}.")
         self._status = status
+
+    def tambahTanggapan(self, tanggapan: Tanggapan) -> None:
+        self._tanggapan.append(tanggapan)
 
     def getDetail(self) -> dict:
         return {

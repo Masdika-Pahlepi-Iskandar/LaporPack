@@ -5,7 +5,7 @@ from typing import Optional, TYPE_CHECKING
 from ..exceptions import ValidasiError
 
 if TYPE_CHECKING:
-    from .user import Petugas
+    from .petugas import Petugas
 
 
 class Tanggapan:
