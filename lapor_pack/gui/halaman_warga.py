@@ -1,13 +1,16 @@
 """Halaman warga: Buat Pengaduan dan Lacak Pengaduan."""
 
+import asyncio
 import contextlib
 import os
 import shutil
 import uuid
 
 import flet as ft
+import flet_geolocator as fg
 
 from ..exceptions import LaporPackError
+from ..lokasi import cariAlamat, teksLokasi
 from ..models import DAFTAR_KATEGORI, Kategori, Pengadu
 from .komponen import (
     BIRU,
@@ -23,6 +26,7 @@ from .komponen import (
     lencana,
     notif,
     pilihan,
+    tabel,
     timeline,
     tombol,
 )
@@ -38,7 +42,11 @@ class HalamanBuat:
         self.kontak = isian("Kontak (Opsional)", ft.Icons.PHONE_OUTLINED, hint_text="Contoh: 081234567890", expand=True)
         self.kategori = pilihan("Kategori", ft.Icons.CATEGORY_OUTLINED, expand=True,
                                 options=[ft.dropdown.Option(k) for k in DAFTAR_KATEGORI])
-        self.lokasi = isian("Lokasi Kejadian", ft.Icons.PLACE_OUTLINED, hint_text="Contoh: Jl. Melati No. 10", expand=True)
+        self.geo = fg.Geolocator()
+        self.page.services.append(self.geo)
+        self.lokasi = isian("Lokasi Kejadian", ft.Icons.PLACE_OUTLINED, hint_text="Ketik alamat atau bagikan lokasi", expand=True,
+                            suffix=ft.IconButton(ft.Icons.MY_LOCATION, icon_color=BIRU, tooltip="Bagikan lokasi saya",
+                                                 on_click=self.bagikanLokasi))
         self.deskripsi = isian("Deskripsi Kerusakan", ft.Icons.NOTES, multiline=True, min_lines=4, max_lines=6,
                                hint_text="Jelaskan detail kerusakan...")
         self.zona = ft.Container(border_radius=12, border=ft.Border.all(1.5, "#B8C6DD"), bgcolor="#F8FAFD", height=96,
@@ -71,6 +79,31 @@ class HalamanBuat:
                 ft.Column([ft.Text(hasil[0].name, color=TEKS, weight=ft.FontWeight.W_600),
                            ft.Text("Klik untuk mengganti foto", size=12, color=REDUP)], spacing=2)]
             self.zona.content = ft.Row(isi, alignment=ft.MainAxisAlignment.CENTER, spacing=16)
+            self.page.update()
+
+    async def bagikanLokasi(self, e):
+        """Ambil posisi perangkat (GPS/Wi-Fi) lalu isi kolom Lokasi Kejadian."""
+        self.lokasi.helper = "Mencari lokasi Anda..."
+        self.page.update()
+        try:
+            izin = await self.geo.request_permission()
+            if izin in (fg.GeolocatorPermissionStatus.DENIED, fg.GeolocatorPermissionStatus.DENIED_FOREVER):
+                notif(self.page, "Izin lokasi ditolak. Aktifkan izin lokasi untuk aplikasi ini di pengaturan Windows.", True)
+                return
+            if not await self.geo.is_location_service_enabled():
+                notif(self.page, "Layanan lokasi perangkat mati. Nyalakan dulu di Settings > Privacy > Location.", True)
+                return
+            pos = await asyncio.wait_for(self.geo.get_current_position(), timeout=25)
+            alamat = await asyncio.to_thread(cariAlamat, pos.latitude, pos.longitude)
+            self.lokasi.value = teksLokasi(alamat, pos.latitude, pos.longitude)
+            notif(self.page, "Lokasi berhasil dibagikan." if alamat else
+                  "Lokasi didapat (alamat tidak ditemukan, koordinat dipakai). Anda bisa mengeditnya.")
+        except asyncio.TimeoutError:
+            notif(self.page, "Waktu habis saat mencari lokasi. Coba lagi atau ketik alamat manual.", True)
+        except Exception as ex:
+            notif(self.page, f"Tidak bisa mengambil lokasi: {ex}", True)
+        finally:
+            self.lokasi.helper = None
             self.page.update()
 
     def _salinFoto(self):
@@ -113,14 +146,34 @@ class HalamanBuat:
 
 
 class HalamanLacak:
+    JUMLAH_TERBARU = 50
+
     def __init__(self, app):
         self.app, self.page, self.controller = app, app.page, app.controller
         self.kode = isian("Masukkan kode pengaduan...", ft.Icons.SEARCH, expand=True, on_submit=self.cari)
         self.hasil = ft.Column(tight=True)
+        self.terbaru = ft.Column(spacing=2, scroll=ft.ScrollMode.AUTO, expand=True)
+        self.jumlah = ft.Text("", size=12, color=REDUP)
+        daftar = kartu(ft.Column([
+            ft.Row([ft.Text("Pengaduan Terbaru", size=18, weight=ft.FontWeight.W_800, color=TEKS), self.jumlah],
+                   alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
+            ft.Text("Klik salah satu pengaduan untuk melihat detail dan riwayat tanggapannya.", size=13, color=REDUP),
+            ft.Container(self.terbaru, height=380)], spacing=10), padding=20)
         self.view = ft.Column([
             judul("Lacak Pengaduan", "Pantau perkembangan laporan Anda"),
-            ft.Row([self.kode, tombol("Cari", ft.Icons.SEARCH, self.cari)], spacing=12), self.hasil],
+            ft.Row([self.kode, tombol("Cari", ft.Icons.SEARCH, self.cari)], spacing=12), self.hasil, daftar],
             spacing=20, scroll=ft.ScrollMode.AUTO, expand=True)
+
+    def refresh(self):
+        """Dipanggil tiap halaman dibuka: muat ulang daftar pengaduan terbaru (tanpa page.update)."""
+        semua = self.controller.daftarPengaduan()  # sudah urut terbaru -> terlama
+        self.hasil.controls = []
+        self.terbaru.controls = [tabel(semua[:self.JUMLAH_TERBARU], self.bukaDariDaftar)]
+        self.jumlah.value = f"{min(len(semua), self.JUMLAH_TERBARU)} dari {len(semua)} pengaduan"
+
+    def bukaDariDaftar(self, kode):
+        self.kode.value = kode
+        self.cari(None)
 
     def cari(self, e):
         try:

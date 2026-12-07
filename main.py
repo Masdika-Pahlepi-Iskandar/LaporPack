@@ -16,7 +16,7 @@ FOLDER_FOTO = os.path.join(FOLDER, "foto_pengaduan")  # salinan foto yang diungg
 
 # Akun petugas. Tambah akun baru dengan menambah baris di daftar ini.
 DAFTAR_PETUGAS = [
-    Petugas("Petugas Admin", "admin", buatHash("admin123")),
+    Petugas("Petugas Admin", "Kelompok7", buatHash("josjis")),
 ]
 
 
